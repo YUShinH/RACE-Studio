@@ -1,0 +1,108 @@
+\section{Experimental Design}
+\subsection{Workloads and paired comparisons}
+The static benchmark uses 100 seeds (7506--7605) at each of five levels. Level $k$ has $k$ orders. This gives 500 scenarios and 1,500 orders per policy. Each order draws a layout from three templates and a penalty from $\{12,40,125,350\}$. The first order arrives at time zero. Order $i>0$, indexed from zero, arrives uniformly at an integer time from 1 to $7i$. Its deadline is the release time plus a uniform integer from 10 to 28 plus $3k$. The agent knows the deadlines of released orders.
+
+First scans are accurate at level 1. At higher levels the simulator samples an accuracy from $\{0.68,0.82,0.96\}$ per order. The probability of a stuck scanner across levels is $0,0,0.35,0.75,0.95$, respectively. From level 3 onward a disturbance is enabled with probability 0.7. The simulator chooses a legal, recoverable relocation from a layout-specific candidate and a deterministic list of alternatives. The exact move can depend on the chosen parcel. Policies share the same underlying order, observation sequence per tool and disturbance flag. Unrequested observations remain hidden.
+
+The continual benchmark uses five streams with seeds 7506--7510, each comprising 150 shifts of four orders. Devices A and B each serve two orders per shift. Their accuracies begin at 0.97 and 0.62, exchange values at shift 51 and switch back at shift 101. Other conditions follow level 4. Each first scan is independently audited with probability 0.75. The system receives a correct audit result two shifts later. The learner observes neither the change times nor the true rates. Each memory policy processes the same 3,000 orders.
+
+\subsection{Language conditions}
+We compare a deterministic term parser, a frozen Qwen3-1.7B model \cite{qwen} and a post hoc terminology check of model outputs. The model uses the official Q8\_0 weights \cite{weights} and llama.cpp b12977 \cite{llama} on a CPU. JSON-constrained decoding returns a quality field and a gate field. We disable thinking, set temperature to zero, fix seed 42 and cap the output at 96 tokens. Each of eight English instructions is parsed once and cached. Reusing a prediction isolates downstream variation but provides only eight distinct language tests.
+
+The rule parser matches all eight authored keys. We use it for the main policy comparisons to isolate sensor and execution errors. The model condition feeds its predictions into exactly the same decisions and scores outcomes against the original keys. Term checks were written after inspecting the model errors and cover the benchmark vocabulary. They measure the recoverability of these particular mistakes.
+
+\subsection{Outcomes and uncertainty}
+For total tool fees $F$, finish time $T$, deadline $D$, number of robot moves $M$ and error indicator $E$, the evaluator charges
+\begin{equation}
+ L=F+0.8\max(0,T-D)+0.2M+vE.
+\end{equation}
+All units are synthetic. A wrong parcel or wrong gate sets $E=1$, even when the other field is correct. The reported correctness rate is $1-\bar E$. We also record lateness, edits per order and the binary Brier score \cite{brier}, $(p-\mathbf{1}\{X=A\})^2$, for the final belief about the passing parcel. This score evaluates sensor inference independently of the requested destination.
+
+We average over orders, so level 5 contributes one third of the static total. For selected contrasts we use a paired bootstrap \cite{boot}. We resample scenarios with replacement separately within each level, preserving each scenario's orders and paired policy results. We report percentile intervals from 10,000 draws with seed 7506. These intervals describe variation under this generator with fixed language predictions. For the continual study we compare whole streams because consecutive orders share memory.
+
+\section{Results}
+\begin{table}[t]
+\caption{Static benchmark with rule parsing. Correct and late are percentages. Edits and loss are means per order.}\label{static}
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrr}\hline
+Policy & Correct & Late & Edits & Loss\\\hline
+First scan, arrival order &84.67&1.00&0.55&21.75\\
+Three-scan majority &87.27&16.93&0.55&20.31\\
+Use all checks &98.33&76.93&0.55&24.14\\\hline
+Independent repeats &94.40&20.00&0.55&8.08\\
+Fixed accuracy (0.90) &94.67&23.87&0.55&6.83\\
+Fixed penalty (25) &94.27&15.20&0.55&10.16\\
+No additional checks &84.67&0.20&0.55&21.72\\
+Shortest repair &96.07&18.87&1.97&5.87\\
+Arrival-order dispatch &96.07&24.73&0.55&6.45\\\hline
+RACE &96.00&22.40&0.55&6.21\\\hline
+\end{tabular}
+\end{table}
+
+\subsection{When is independent evidence worth its cost?}
+Table~\ref{static} separates three simple baselines from single-component changes to RACE. The majority policy requests two repeats and takes the majority of all three scans. The exhaustive policy repeats twice, weighs and asks before locking. It gets 35 more orders right than RACE (1,475 versus 1,440), but misses 76.93\% of deadlines. Its mean loss of 24.14 exceeds even the first-scan baseline. The shared queue makes the time spent checking one order costly for subsequent orders.
+
+The independent ablation changes only the controller's assumed $\rho$ to zero. Compared with this ablation, RACE improves correctness by 1.60 percentage points (95\% paired interval 0.80 to 2.40) and reduces loss by 1.88 units (0.82 to 3.07). Its Brier score falls from 0.0523 to 0.0356. It also asks the operator more often, on 27.2\% of orders versus 23.9\%. Modeling dependence changes which information the policy purchases.
+
+\begin{figure}[t]
+\centering\includegraphics[width=\columnwidth]{levels.pdf}
+\caption{Errors by workload level with rule parsing. The first two levels have no stuck scans. Levels also differ in queue size and disturbance frequency, so the paired ablation within each level is the relevant comparison.}\label{level}
+\end{figure}
+
+Figure~\ref{level} shows where this advantage appears. Both belief models have identical error rates at the first two levels. At level 3 the independent policy is slightly better (4.67\% versus 5.00\% errors). At level 5 its error rate reaches 7.80\%, compared with 4.40\% for the joint model. Majority voting reaches 16.40\% errors at that level.
+
+Using a constant penalty of 25 for planning while keeping the true evaluation penalties raises loss by 3.95 units (95\% interval 1.83 to 6.16). Its lower late rate shows how ignoring order value can favor speed. Removing all optional checks saves still more time but raises loss by 15.51 units (11.99 to 19.02). The first-scan and no-check rows differ in dispatch order, which explains why identical correctness need not give identical loss.
+
+\subsection{What does plan stability cost?}
+Shortest repair obtains the lowest loss in Table~\ref{static}. RACE preserves more of the announced suffix, reducing mean edits by 1.42 per order (95\% interval 1.31 to 1.54), but increases loss by 0.34 (0.24 to 0.44). Mean moves rise from 4.11 to 4.48. The loss function assigns no price to changing a published action.
+
+A break-even calculation makes the trade-off explicit. If we add a charge $w$ per edit to the recorded outcomes, the two policies tie at $w=0.3418/1.422\approx0.24$ loss units. This is a retrospective comparison with fixed trajectories. A controller optimized for a new edit price could choose different actions. Where revisions have no downstream cost, shortest repair is the better choice under the stated objective.
+
+\begin{figure}[t]
+\centering\includegraphics[width=\columnwidth]{drift.pdf}
+\caption{Estimated first-scan accuracy of device A, averaged over five streams. The shaded interval marks the degraded phase. The true rate is visible to the evaluator only.}\label{drift}
+\end{figure}
+\begin{table}[t]
+\caption{Continual study with rule parsing. MAE measures absolute device accuracy error in percentage points.}\label{memory}
+\centering\small
+\begin{tabular}{lrrrr}\hline
+Memory & MAE & Correct (\%) & Ask (\%) & Loss\\\hline
+Fixed &17.50&92.07&19.77&8.89\\
+Lifetime &14.89&93.57&33.43&8.58\\
+Discounted &10.36&94.10&29.27&7.92\\\hline
+\end{tabular}
+\end{table}
+\subsection{When does forgetting help?}
+Figure~\ref{drift} shows the lag after a device changes state. The first audit reflecting the shift-51 change can arrive only at shift 53. Lifetime memory continues to give substantial weight to the initial reliable period. The discounted controller reacts faster, although the strong prior still pulls estimates toward 0.90. Its mean absolute error drops by 4.53 percentage points relative to lifetime memory (Table~\ref{memory}).
+
+Discounting lowers full-stream loss relative to lifetime memory in all five streams and relative to fixed trust in four. The advantage concentrates in the middle phase, when mean loss falls from 11.19 to 8.95 relative to lifetime memory. After the original device rates return, lifetime memory performs better, 8.67 versus 9.09. Retaining old evidence can help when a previous operating regime recurs.
+
+Consider shift 61, order 3 of stream 7506. The instruction asks for the faulty return to be sent to the vendor. Scanner A reports that B passed. Lifetime trust is 93.9\%. A matching repeat leads the robot to release A, incurring 41.45 units of loss. Discounted trust is 84.9\%. Weighing and asking both identify A as passing, so the controller releases B at a cost of 5.95. Fixed trust also succeeds on this example. The example illustrates the mechanism rather than establishing its average benefit.
+
+\subsection{Which failures survive improved sensing?}
+\begin{table}[t]
+\caption{Language sensitivity. Exact counts distinct instructions. The last two columns report static RACE and continual discounted correctness.}\label{language}
+\centering\small
+\setlength{\tabcolsep}{4pt}\begin{tabular}{lrrr}\hline
+Parser & Exact & Static (\%) & Continual (\%)\\\hline
+Rules &8/8&96.00&94.10\\
+Qwen3-1.7B &6/8&73.53&71.07\\
+Qwen + term checks &8/8&96.00&---\\\hline
+\end{tabular}
+\end{table}
+The frozen model makes two distinct errors. It selects the damaged item when the instruction requests the cleared one and explicitly excludes the damaged one. It also sends a faulty vendor return to inventory. In the second case even perfect identity sensing leaves the wrong destination unchanged.
+
+Table~\ref{language} shows the resulting gap. Under raw model predictions the static first-scan baseline reaches 66.60\% correctness and RACE reaches 73.53\%. Mean loss falls from 46.83 to 37.90. Yet the Brier score for RACE remains approximately 0.035 in both language conditions. Accurate sensor beliefs can coexist with poor fulfillment. In the continual experiment, discounting improves model-based correctness from 69.83\% under fixed trust to 71.07\%. Correcting the two language fields with public terms reproduces the static rule results exactly. We did not run a separate guarded continual condition.
+
+\input{transfer}
+\section{Limitations and Reproducibility}
+The original JSON study has three layouts and eight sentence templates. Sampling more orders changes their combinations but adds no linguistic diversity. The post hoc checker has seen the failure cases. A held-out set with novel negation, destinations and paraphrases would be needed to estimate generalization. Neither model weights nor language prompts change during continual learning.
+
+The simulator assumes a known repeat-fault prior, independent alternative tools, free accurate audits and recoverable disturbances. It omits travel between cells, grasp dynamics and errors shared by multiple sensors. The cost coefficients are illustrative. The controller commits before packing and cannot reconsider its chosen identity after a disturbance. A useful extension would allow a final evidence check at the gate and charge explicitly for reopening a package.
+
+\subsection{Reproducing the comparisons}
+The original benchmarks use Python 3.13.5 and standard-library simulation code. From the repository root, run \texttt{python -m tabletop.race} and \texttt{python -m tabletop.continual}. To reproduce the raw model conditions append \texttt{-{}-cache examples/race\_qwen.json} and choose a separate output directory with \texttt{-{}-out}. Add \texttt{-{}-guard} to the static cached run for the terminology check. The README gives the CPU server setup for fresh inference. The analysis script regenerates the figures and paired intervals from the per-order files. A checkpoint after shift 60 produced byte-identical order records after resumption. All 37 automated tests passed.
+
+\section{Conclusion}
+In this simulation, explicitly modeling repeated scanner errors reduces costly mistakes, and discounting delayed audits helps after a change in device quality. Two boundaries matter for deployment. Old experience becomes useful again when a previous regime returns, and stable repairs consume additional time when changing a plan is free. The largest observed drop in correctness comes from two language errors. A practical next experiment should therefore separate uncertainty about what the user requested from uncertainty about which parcel satisfies it.

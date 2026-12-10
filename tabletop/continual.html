@@ -1,0 +1,51 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RACE · Continual learning</title>
+<style>
+*{box-sizing:border-box}body{background:#f0f4f5;color:#193748;margin:0;font:14px/1.6 "Segoe UI",sans-serif}main{max-width:1180px;margin:auto;padding:24px}section,article{background:white;border:1px solid #dbe4e8;border-radius:14px;padding:16px 20px;margin-top:14px}h1,h2,p{margin:0}h1{font-size:25px}h2{font-size:17px}small,p{color:#526c79}header,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}b{font-variant-numeric:tabular-nums}strong{font-size:25px}button,select{background:white;border:1px solid #bfced5;color:#204052;border-radius:6px;padding:7px 10px;cursor:pointer}button:hover{background:#e6f7f3}input{flex:1;accent-color:#117e71}svg{display:block;width:100%;cursor:crosshair}table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:8px;border-bottom:1px solid #e9eff1}.brand{letter-spacing:2px;font:700 12px monospace;color:#08786d}.stat{color:#08786d;font-weight:bold}#read{min-height:23px}#sample{overflow:auto}#note{margin:8px 0}.tag{display:inline-block;padding:3px 6px;background:#eaf3f8;border-radius:4px;margin:1px} @media(max-width:720px){main{padding:10px}.cards{grid-template-columns:1fr;gap:0}section,article{padding:12px}td{min-width:85px}}
+</style><main>
+<header><div><div class="brand">RACE / CONTINUAL LEARNING</div><h1>Device drift, how quickly does the robot adapt?</h1></div><div id="size"></div></header>
+<p>Four orders per shift, two scanners. Each order has a  75%  chance of audit, feedback arrives two shifts later. No advance warning of device changes. </p>
+<div class="cards" id="cards"></div>
+<section><div class="row"><h2>First-scan reliability · mean across streams</h2><div><select id="device"><option>A</option><option>B</option></select>  scanner  <select id="metric"><option value="trust">Reliability</option><option value="loss">Running mean loss</option><option value="ask">Running ask rate</option></select></div></div>
+<div id="legend"></div><svg viewBox="0 0 1050 250" id="plot" role="img" aria-label="Reliability by shift"></svg>
+<div class="row"><button id="prev">Previous</button><input type="range" min="1" id="time"><button id="next">Next</button><button id="switch">Next switch</button></div><div class="row" id="read"></div></section>
+<section><div class="row"><h2>Same order, how does memory change the decision?</h2><div><select id="shift"></select> <select id="order"></select></div></div><p id="note"></p><div id="sample"></div><small>Example from stream one. Trust is estimated before the shift, Truth is used only for scoring. Only checks, locks and releases are shown. </small></section>
+</main><script>
+const D=__DATA__, $=s=>document.getElementById(s), modes=['fixed','lifetime','recent'],names=['Fixed','Lifetime','Discounted'],colors=['#748597','#b96820','#008273'],pct=x=>(100*x).toFixed(1)+'%';
+$('size').textContent=D.streams+'  streams × '+D.stop+'  shifts × 4  orders';
+$('cards').innerHTML=modes.map((m,i)=>{let r=D.summary.find(x=>x.mode===m&&x.phase==='all');return '<article style="border-top:3px solid '+colors[i]+'"><b>'+names[i]+'</b><div class="row"><strong>'+pct(r.success)+'</strong>Mean loss '+r.loss.toFixed(2)+'</div><small>Correct  ·  Mean absolute error '+(100*r.mae).toFixed(2)+'  pp</small></article>'}).join('');
+$('time').max=D.stop;$('time').value=Math.min(D.stop,D.length+1);
+function draw(){
+ const k=+$('time').value-1,metric=$('metric').value,device=$('device').value;
+ let series=modes.map(m=>{let total=0;return D.curves.filter(x=>x.device===device&&x.mode===m).map((r,j)=>{total+=r[metric];return metric==='trust'?r.trust:total/(j+1)})});
+ if(metric==='trust')series.push(D.curves.filter(x=>x.device===device&&x.mode==='fixed').map(r=>r.actual));
+ const fmt=v=>metric==='loss'?v.toFixed(2):pct(v),max=metric==='loss'?Math.max(1,Math.ceil(Math.max(...series.flat()))):1,min=metric==='trust'?Math.max(0,Math.min(.5,Math.floor(Math.min(...series.flat())*10)/10)):0;
+ const X=j=>62+j*963/Math.max(1,D.stop-1),Y=v=>213-(v-min)/(max-min)*184;
+ let s='';
+ for(let i=0;i<=4;i++){let v=min+(max-min)*i/4;s+='<path d="M62 '+Y(v)+'H1025" stroke="#e0e8eb"/><text x="54" y="'+(Y(v)+5)+'" fill="#537080" text-anchor="end" font-size="12">'+fmt(v)+'</text>'}
+ for(let i=0;i<D.stop;i+=D.length){s+='<path d="M'+X(i)+' 23V213" stroke="#b8cbd3" stroke-dasharray="4 3"/><text x="'+X(i)+'" y="17" fill="#536e7b" font-size="13">'+(i?'Switch':'Start')+'</text>'}
+ for(let j=0;j<D.stop;j+=Math.max(1,Math.ceil(D.stop/10)))s+='<text x="'+X(j)+'" y="237" fill="#59717e" text-anchor="middle" font-size="12">'+(j+1)+'</text>';
+ const cs=[...colors,'#233541'],ns=[...names,'Truth'];
+ series.forEach((a,i)=>{s+='<polyline fill="none" stroke="'+cs[i]+'" stroke-width="'+(i===2?3:2)+'" '+(i===3?'stroke-dasharray="5 5"':'')+' points="'+a.map((v,j)=>X(j)+','+Y(v)).join(' ')+'"/><circle cx="'+X(k)+'" cy="'+Y(a[k])+'" r="4" fill="'+cs[i]+'"/>'});
+ $('plot').innerHTML=s+'<path d="M'+X(k)+' 25V215" stroke="#17384a" opacity=".5"/>';
+ $('read').innerHTML='<b>Shift  '+(k+1)+'  shifts</b>'+series.map((a,i)=>'<b style="color:'+cs[i]+'">'+ns[i]+'  '+fmt(a[k])+'</b>').join('');
+}
+function go(n){$('time').value=n;draw()}
+$('device').onchange=$('metric').onchange=$('time').oninput=draw;
+$('prev').onclick=()=>go(+$('time').value-1);$('next').onclick=()=>go(+$('time').value+1);
+$('switch').onclick=()=>{let n=Math.ceil(+$('time').value/D.length)*D.length+1;go(n>D.stop?1:n)};
+$('plot').onclick=e=>go(1+Math.round(((e.clientX-$('plot').getBoundingClientRect().left)*1050/$('plot').clientWidth-62)*(D.stop-1)/963));
+D.gallery.forEach((g,i)=>$('shift').add(new Option('Shift  '+g.shift+'  shifts',i)));
+for(let i=0;i<4;i++)$('order').add(new Option('Order  '+(i+1),i));
+$('shift').value=Math.max(0,D.gallery.findIndex(x=>x.shift===D.length+11));
+function sample(){
+ const g=D.gallery[+$('shift').value],i=+$('order').value,j=g.jobs[i],labels={scan:'Rescan',weigh:'Weigh',ask:'Ask',ship:'Ship',restock:'Restock',commit:'Lock'};
+ $('device').value='AB'[i%2];go(g.shift);
+ $('note').textContent=j.instruction+'   /   Scanner '+$('device').value+'  ·  Target '+j.truth+'  ·  Penalty '+j.value+'  ·  Due '+j.due;
+ $('sample').innerHTML='<table><tr><th>Policy</th><th>Reliability</th><th>Evidence and actions</th><th>Result</th><th>Loss</th></tr>'+modes.map((m,k)=>{
+ let tr=g.tracks[m],r=tr.results[i],es=tr.events.filter(e=>e.i===i&&labels[e.action]);
+ let actions=['First '+'AB'[es[0].first],...es.map(e=>labels[e.action]+' '+(e.obs!==null?'AB'[e.obs]:e.action==='commit'?e.pick:''))];
+ return '<tr><td style="color:'+colors[k]+'">'+names[k]+'</td><td>'+pct(tr.trust[i])+'</td><td>'+actions.map(a=>'<span class="tag">'+a+'</span>').join(' → ')+'</td><td>'+(r.success?'Correct':'Wrong')+(r.late?' · Late':'')+'</td><td>'+r.loss.toFixed(2)+'</td></tr>'}).join('')+'</table>'
+}
+$('order').value='2';$('order').onchange=$('shift').onchange=sample;sample();
+</script></html>

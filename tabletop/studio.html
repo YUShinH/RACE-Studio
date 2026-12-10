@@ -1,0 +1,122 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RACE Studio • Warehouse simulator</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f8;color:#152d3d;font:14px/1.5 "Segoe UI",Arial,sans-serif}header{background:#102b3b;color:#fff}nav,main{margin:auto;max-width:1520px;padding:0 3vw}nav,.row,.pair{display:flex;align-items:center;gap:12px;flex-wrap:wrap}nav{min-height:68px;gap:25px}nav strong{font-size:19px;margin-right:16px;letter-spacing:-.6px}nav strong b{color:#76ddc2}a{color:#c6d6de;text-decoration:none;font-size:13px}a:hover{color:white}.tag{display:inline-block;border-radius:5px;padding:4px 9px;background:#e0f5ee;color:#146b59;font-weight:600;font-size:12px}nav .tag{margin-left:auto;background:#214654;color:#98efd8}main{padding-bottom:38px}.row{justify-content:space-between}h1,h2,h3,p{margin:0}h1{font-size:27px;letter-spacing:-.8px}h2{font-size:17px}h3{font-size:14px}small,p{color:#5c7280}small{font-size:12px}.intro{margin:23px 0 18px}.layout{display:grid;grid-template-columns:292px minmax(0,1fr);gap:19px}.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}article,aside,section{border:1px solid #d9e2e6;border-radius:13px;background:white;box-shadow:0 2px 5px #17304204;overflow:hidden}aside,section,.pad{padding:16px}aside{align-self:start}input,button,select,textarea{font:inherit;color:inherit;border:1px solid #cddae1;border-radius:7px;padding:8px;background:#fff;min-width:0}textarea,aside select,aside input{width:100%}textarea{resize:vertical;min-height:72px}button,select{cursor:pointer}button:hover{background:#eaf5f2}button:disabled{opacity:.55}button.primary{background:#107968;color:white;border-color:#107968;font-weight:600;padding:10px 16px}#run{width:100%;margin-top:13px}label{display:block;font-size:12px;font-weight:600;color:#466070;margin:9px 0 3px}label input,label select{margin-top:4px;font-weight:400;font-size:14px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:0 9px}.three{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.three input{text-align:center;font:600 16px monospace;text-transform:uppercase}.pair>*{flex:1}details{margin-top:12px}summary{cursor:pointer;font-weight:600;font-size:13px}.check{display:flex;gap:6px;align-items:center}.check input{width:auto;accent-color:#107968}.deck{min-width:0}.heading{padding:14px 16px;min-height:78px;border-top:4px solid #91a5b2}.agent .heading{border-color:#128673}.heading small{display:block;margin-top:3px}.metric{font-size:22px;font-weight:700}.metric small{font-size:11px;font-weight:400}canvas{width:100%;display:block;background:#e6eef2}.bar{height:8px;background:#e5a347;border-radius:4px;overflow:hidden;margin:6px 0 8px}.bar i{display:block;background:#2c82ad;height:100%}.strip{margin-top:14px}.line{display:flex;gap:9px;align-items:center;flex-wrap:wrap}#scrub{flex:1;accent-color:#107968;min-width:100px}#play{min-width:78px}.steps{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0}.steps button{padding:4px 8px;font-size:12px;background:#edf3f6;border:1px solid transparent}.steps .on{border-color:#127968;background:#dff4ed}.steps .sensor{color:#935110;background:#fff0d5}.steps .hit{border-color:#dc6844}#message{margin-bottom:12px;font-size:13px}#message.bad{color:#ac3922}#actions{display:flex;gap:6px}#actions select{flex:1}#readings{display:grid;grid-template-columns:repeat(5,1fr);gap:3px}#readings select{padding:5px}hr{border:0;border-top:1px solid #e1e8ec;margin:13px 0}#explain{margin-top:10px}#explain b{color:#126f61}#result{margin-top:8px}.score{font-size:12px;color:#546b79}.events{font-size:13px;min-height:40px}#cases{max-width:230px}.warn{color:#ab4e24}.tiny{padding:5px 8px;font-size:12px}#message:empty{display:none}
+@media(max-width:1020px){.layout{grid-template-columns:250px minmax(0,1fr)}.duo{grid-template-columns:1fr}nav{padding:10px;gap:12px}}@media(max-width:720px){.layout{grid-template-columns:1fr}nav .tag{display:none}.intro{margin:12px 0}h1{font-size:23px}}
+</style>
+<header><nav><strong><b>◆</b> RACE Studio</strong><b>Simulator</b><a href="/race" target="_blank">Decision replay ↗</a><a href="/continual" target="_blank">Learning ↗</a><a href="/evolve" target="_blank">Transfer ↗</a><span class="tag">● Local CPU</span></nav></header>
+<main><div class="row intro"><div><h1>Warehouse simulator</h1><p>Give two controllers the same order. See when a second check pays off.</p></div><div class="line"><select id="cases"><option>Stuck scanner</option><option>Accurate first scan</option><option>Rush hour · 3 orders</option><option>Low-value return</option></select><button id="reset">Load example</button></div></div>
+<div class="layout"><aside><div class="row"><h2>Order setup</h2><button id="add" class="tiny">+ Add order</button></div>
+<div id="actions"><select id="order"></select><button id="remove" class="tiny">Remove</button></div>
+<label for="text">What should the robot do?</label><textarea id="text" maxlength="400"></textarea>
+<select id="mode"><option value="quick">Quick English · rules</option><option value="qwen">Qwen3 · local model</option></select>
+<small>Choose a passed or damaged item and ask to ship or restock it.</small>
+<hr><h3>Warehouse layout</h3><small>Bottom to top. Use A, B, G and Y once.</small>
+<div class="three"><label>Intake<input id="source" maxlength="3"></label><label>Buffer<input id="buffer" maxlength="1"></label><label>Handoff<input id="target" maxlength="3"></label></div>
+<small>A and B are parcels. G and Y block access.</small>
+<div class="fields"><label>Wrong-order cost<input id="value" type="number" min="1" max="10000"></label><label>Due in ticks<input id="due" type="number" min="1" max="200"></label><label>Arrival tick<input id="release" type="number" min="0" max="100"></label><label>Passed parcel<select id="passed"><option>A</option><option>B</option></select></label></div>
+<label class="check"><input id="incident" type="checkbox"> Move a box after the first move</label>
+<details><summary>Sensor settings</summary><div class="fields"><label>Scan trust %<input type="number" id="accuracy" min="51" max="99"></label><label>Stuck prior %<input type="number" id="sticky" min="0" max="99"></label></div><small>Each reading names the passing parcel. The same readings are offered to both policies.</small><div id="readings"></div></details>
+<button class="primary" id="run">Run comparison →</button></aside>
+<div class="deck"><div class="row" style="margin-bottom:12px"><div class="line"><b>Compare with</b><select id="baseline"><option value="vote">Three-scan vote</option><option value="single">First scan</option><option value="verify">Check all</option><option value="independent">Independent scans</option><option value="shortest">Shortest repair</option><option value="fifo">First come</option></select></div><button id="export" class="tiny">Save run ↓</button></div><div id="message" role="status"></div>
+<div class="duo" id="panels"></div>
+<section class="strip"><div class="line"><button class="primary" id="play">Play</button><button id="back">‹</button><button id="next">›</button><input type="range" id="scrub" min="0" step=".02" value="0"><b id="clock"></b><select id="speed"><option>1×</option><option selected>2×</option><option>4×</option></select><button id="end">Finish</button></div><hr>
+<h3>Action timeline</h3><small>Click a step to inspect it. Amber steps collect evidence. A red outline marks a disruption.</small><div id="timeline"></div><div id="explain"></div></section>
+<section class="strip"><h2>Final outcome</h2><div id="result"></div><small>Lower loss is better. Loss includes verification fees, movement, delays and wrong deliveries. Scoring uses the parsed instruction. Check that it matches your request.</small></section></div></div></main><script>
+const $=id=>document.getElementById(id),bundled=__BUNDLED__,labels={scan:'Rescan',weigh:'Weigh',ask:'Ask',commit:'Lock',move:'Move',pack:'Pack',ship:'Ship',restock:'Restock'};
+let d,t=0,playing=false,orders=[],active=0,limit=0,request,baseline;
+for(let id of ['left','right'])$('panels').insertAdjacentHTML('beforeend','<article class="'+(id==='right'?'agent':'')+'"><div class="row heading"><div><h2 id="'+id+'title"></h2><small>'+(id==='left'?'Comparison policy':'Risk-aware verification')+'</small></div><div class="metric" id="'+id+'cost"></div></div><canvas width="1050" height="500" id="'+id+'"></canvas><div class="pad" id="'+id+'info"></div></article>');
+const fields=['text','source','buffer','target','value','due','release','passed','accuracy','sticky'];
+['First','Scan 2','Scan 3','Scale','Ask'].forEach((n,i)=>$('readings').insertAdjacentHTML('beforeend','<label>'+n+'<select id="s'+i+'"><option>A</option><option>B</option></select></label>'));
+const fresh=()=>({source:'AB',buffer:'Y',target:'G',text:'Ship the damaged parcel to the supplier.',value:350,due:21,release:0,passed:'A',incident:true,accuracy:78,sticky:93,readings:'BBBAA'});
+function save(){let o=orders[active];for(let f of fields)o[f]=$(f).value;o.incident=$('incident').checked;o.readings=[0,1,2,3,4].map(i=>$('s'+i).value).join('')}
+function load(i){active=i;let o=orders[i];$('order').replaceChildren(...orders.map((x,j)=>new Option('Order '+(j+1),j)));$('order').value=i;for(let f of fields)$(f).value=o[f];$('incident').checked=o.incident;[...o.readings].forEach((v,k)=>$('s'+k).value=v);$('remove').disabled=orders.length===1;$('add').disabled=orders.length===5}
+$('order').onchange=()=>{save();load(+$('order').value)};$('add').onclick=()=>{save();orders.push({...fresh(),release:orders.length*3});load(orders.length-1)};$('remove').onclick=()=>{orders.splice(active,1);load(0)};
+function reset(){let k=$('cases').selectedIndex;orders=[fresh()];if(k===1)Object.assign(orders[0],{readings:'AAAAA',accuracy:96,sticky:5,incident:false});if(k===2)orders.push({...fresh(),text:'Restock the approved item.',release:2,due:8,source:'GY',buffer:'A',target:'B',value:40,readings:'AAAAA'},{...fresh(),release:6,due:14,source:'A',target:'BG',value:125});if(k===3)Object.assign(orders[0],{value:6,due:5,accuracy:95,incident:false});load(0)}
+function draw(id,e,u,done){
+ const c=$(id).getContext('2d');c.setTransform(2,0,0,2,0,0);
+ const P=(x,y,z)=>[243+34*x-19*y,151+6*x+11*y-26*z];
+ const poly=(pts,col)=>{c.beginPath();pts.forEach(p=>c.lineTo(...p));c.closePath();c.fillStyle=col;c.fill();c.strokeStyle='#17344920';c.lineWidth=.6;c.stroke()};
+ function block(x,y,z,w,h,a,col){
+ const f=(i,j,k)=>P(x+i*w,y+j*h,z+k*a);
+ poly([f(0,1,0),f(1,1,0),f(1,1,1),f(0,1,1)],col[0]);
+ poly([f(1,1,0),f(1,0,0),f(1,0,1),f(1,1,1)],col[1]);
+ poly([f(0,0,1),f(1,0,1),f(1,1,1),f(0,1,1)],col[2])}
+ function txt(s,x,y,color='#223e52',size=11){c.fillStyle=color;c.font='bold '+size+'px Segoe UI, sans-serif';c.textAlign='center';c.fillText(s,x,y)}
+ const steel=['#7893a1','#536e80','#d6e1e6'],dark=['#36566b','#203a50','#547286'],mint=['#138b78','#126b62','#63d7bb'];
+ const colors={A:['#2385b8','#14618d','#79cdef'],B:['#de8b30','#af601d','#ffc16a'],Y:['#8687ae','#62648a','#babddf'],G:steel};
+ c.fillStyle='#e6eef2';c.fillRect(0,0,525,250);
+ for(let x=-6;x<6;x++)for(let y=-4;y<4;y++)poly([P(x,y,0),P(x+1,y,0),P(x+1,y+1,0),P(x,y+1,0)],'#dfe9ed');
+ const job=d.jobs[e.i],m=e.move,finish=u>=.999;
+ const zones={source:-3.5,buffer:0,target:3.5};
+ // Rear racking, sorting belt and shared gantry.
+ for(let j=0;j<3;j++){let x=-5+j*2.15;block(x,-3.55,0,2,1,.2,dark);
+ for(let k=0;k<2;k++)block(x+.1+k*.94,-3.45,.2,.81,.8,.65,k?steel:colors.Y);
+ block(x,-3.55,.86,2,1,.1,steel)}
+ block(2,-3.5,0,3.8,1.5,.4,dark);
+ for(let j=0;j<10;j++)block(2.1+j*.36,-3.43,.4,.22,1.35,.08,steel);
+ for(let x of [-5.1,4.9])block(x,-1.5,0,.23,.23,3.42,dark);
+ block(-5.1,-1.5,3.38,10.25,.3,.18,steel);
+ function box(key,x,y,z){block(x-.65,y-.57,z,1.3,1.14,.76,colors[key]);let p=P(x,y+.58,z+.27);txt(key,...p,'white',13)}
+ let board=finish?e.board:e.before;
+ for(let [key,x] of Object.entries(zones)){
+ block(x-1.2,-.85,0,2.4,2.1,.28,key==='target'?mint:dark);
+ for(let j=0;j<5;j++)block(x-1.1+j*.45,-.78,.28,.33,1.96,.05,steel);
+ board[key].forEach((v,k)=>{if(!finish&&((m&&v===m.item)||(['ship','restock'].includes(e.action)&&v===e.pick)))return;box(v,x,.19,.34+k*.77)});
+ const p=P(x,2.3,0);txt(({source:'Intake',buffer:'Buffer',target:'Handoff'})[key],...p);
+ }
+ let x=0,z=2.2;
+ if(m&&!finish){let src=Object.keys(zones).find(k=>e.before[k].includes(m.item)),v=Math.min(1,Math.max(0,(u-.23)/.54));
+ x=zones[src]*(1-v)+zones[m.to]*v;
+ let a=.34+.77*(e.before[src].length-1),b=.34+.77*e.before[m.to].length;
+ z=Math.min(2.32,a+u*10,b+(1-u)*10);box(m.item,x,.19,z)}
+ if(['restock','ship'].includes(e.action)&&!finish)box(e.pick,2.6+u*2.4,-2.8,.5);
+ block(x-.36,-1.64,3.43,.72,2,.22,mint);block(x-.08,.06,z+.77,.16,.18,Math.max(.08,3.47-z-.77),dark);
+ block(x-.42,-.1,z+.77,.84,.53,.16,steel);
+ c.fillStyle='#e6eef2ed';c.fillRect(0,0,525,30);txt('O'+(e.i+1)+'   /   '+(done?'Finished':labels[e.action])+(m?' '+m.item:''),81,22,'#164f61',13);
+ txt('Due '+job.due+'    ·    Penalty '+job.value,433,22);
+ if(done)txt('Target '+job.truth+'   ·   '+ 'actual',146,232,'#923923',12);
+ if(e.change&&finish)txt('Moved '+e.change.item+'   /   edits '+e.change.edits+'  ',398,232,'#9c4424',12);
+}
+const title=e=>'O'+(e.i+1)+' · '+labels[e.action]+(e.move?' '+e.move.item:e.obs!==null?' '+ 'AB'[e.obs]:e.action==='commit'?' '+e.pick:'');
+function panel(id){
+ let track=d[id],events=track.events,e=events.find(x=>x.end>=t)||events.at(-1),u=Math.max(0,Math.min(1,(t-e.at)/(e.end-e.at))),done=t>=events.at(-1).end;
+ draw(id,e,u,done);
+ let p=u<1?e.prior:e.p;if(e.quality==='fail')p=1-p;
+ let seen=events.filter(x=>x.end<=t&&x.i===e.i&&x.obs!==null);
+ $(id+'cost').innerHTML=track.results.reduce((s,r)=>s+r.loss,0).toFixed(2)+'<small>Final loss</small>';
+ $(id+'info').innerHTML='<div class="row"><b>A '+(100*p).toFixed(1)+'%</b><small>Target probability</small><b>B '+(100-100*p).toFixed(1)+'%</b></div><div class="bar"><i style="width:'+p*100+'%"></i></div><div class="events">First scan '+'AB'[e.first]+seen.map(x=>' → '+labels[x.action]+' '+'AB'[x.obs]).join('')+'<br><small>'+(e.change&&u===1?'External move · '+e.change.edits+' edits':done?'Run complete':title(e))+'</small></div>';
+ [...$(id+'steps').children].forEach((b,i)=>b.classList.toggle('on',events[i]===e));
+}
+function render(){if(!d)return;panel('left');panel('right');$('clock').textContent=t.toFixed(1)+' / '+limit;$('scrub').value=t;
+ let e=d.right.events.filter(x=>x.at<=t&&Object.keys(x.scores).length).at(-1);
+ $('explain').innerHTML=e?'<b>RACE chose '+title(e)+'</b> · Estimated loss at tick '+e.at+'<br>'+Object.entries(e.scores).map(([k,v])=>labels[k]+' '+v.toFixed(2)).join('　'):'Waiting for the first order.'}
+function stop(){playing=false;$('play').textContent='Play'}
+function seek(x){stop();t=x;render()}
+function build(){
+ limit=Math.max(...['left','right'].map(k=>d[k].events.at(-1).end));$('scrub').max=limit;
+ $('lefttitle').textContent=baseline;$('righttitle').textContent='RACE Agent';
+ $('timeline').replaceChildren();$('result').replaceChildren();
+ for(let id of ['left','right']){
+ let track=d[id],el=document.createElement('div');el.className='steps';el.id=id+'steps';
+ $('timeline').insertAdjacentHTML('beforeend','<small>'+$(id+'title').textContent+'</small>');
+ for(let e of track.events){let b=document.createElement('button');b.textContent=title(e);b.className=(e.obs!==null?'sensor ':'')+(e.change?'hit':'');b.onclick=()=>seek(e.end);el.append(b)}$('timeline').append(el);
+ let n=track.results.filter(r=>r.success).length;
+ $('result').insertAdjacentHTML('beforeend','<div class="row"><b>'+$(id+'title').textContent+'</b><span>'+n+'/'+track.results.length+' correct　·　'+track.results.filter(r=>r.late).length+' late　·　'+track.events.at(-1).end+' ticks</span></div>')}
+ $('message').textContent=(request.mode==='qwen'?'Local Qwen':'Quick English')+' interpreted '+d.jobs.map((j,i)=>'O'+(i+1)+' · '+(j.quality==='fail'?'damaged':'passed')+' → '+j.gate).join('   /   ');
+ seek(0)
+}
+async function simulate(auto=false){
+ stop();save();$('run').disabled=true;$('message').className='';$('message').textContent='Processing locally…';
+ const input={orders:structuredClone(orders),mode:$('mode').value,baseline:$('baseline').value},name=$('baseline').selectedOptions[0].text;
+ try{let res=await fetch('/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)});let x=await res.json();if(!res.ok)throw Error(x.error);d=x;request=input;baseline=name;build();if(auto)$('play').click()}
+ catch(err){$('message').className='bad';$('message').textContent='Run failed. '+err.message+(d?' Previous run still shown.':'')}
+ finally{$('run').disabled=false}
+}
+$('run').onclick=()=>simulate(true);$('reset').onclick=()=>{reset();simulate()};$('scrub').oninput=()=>seek(+$('scrub').value);
+$('play').onclick=()=>{if(!d)return;if(playing)return stop();if(t>=limit)t=0;playing=true;$('play').textContent='Pause'};
+$('back').onclick=()=>d&&seek(d.right.events.filter(e=>e.end<t).at(-1)?.end||0);$('next').onclick=()=>d&&seek(d.right.events.find(e=>e.end>t)?.end||limit);$('end').onclick=()=>seek(limit);
+$('export').onclick=()=>{if(!d)return;let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({request,result:d},null,2)],{type:'application/json'}));a.download='race-run.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+let prev=performance.now();function frame(now){if(playing){t=Math.min(limit,t+Math.min(.1,(now-prev)/1000)*parseFloat($('speed').value));render();if(t>=limit)stop()}prev=now;requestAnimationFrame(frame)}
+if(!bundled)$('mode').options[1].text='Qwen3 · requires local server';reset();simulate();requestAnimationFrame(frame)
+</script></html>

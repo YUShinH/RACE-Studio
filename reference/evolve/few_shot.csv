@@ -1,0 +1,4 @@
+mode,source_hits,maintenance_hits,library_hits,heldout_hits
+source,48,3,4,7
+few-only,19,5,4,9
+source+few,48,5,6,11

@@ -1,0 +1,9 @@
+python/
+runtime/
+.venv/
+__pycache__/
+*.pyc
+runs/
+*.gguf
+*.log
+*.zip

@@ -1,0 +1,91 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{graphicx,amsmath}
+\usepackage[hidelinks]{hyperref}
+\input{identity}
+\title{When to Check Again: Correlated Sensor Errors and Delayed Feedback in a Warehouse Agent}
+\author{\IEEEauthorblockN{\studentname}\IEEEauthorblockA{DASE7506 Final Project \quad \studentid}}
+\begin{document}
+\maketitle
+\begin{abstract}
+A second barcode scan can repeat the first mistake. How should an agent decide whether to scan again, seek independent evidence, or release a parcel under a deadline? We study this question in a discrete returns simulator. RACE maintains a joint belief over parcel identity and scanner failure, prices additional checks against the cost of an incorrect release, and updates device reliability from delayed audits. With a rule-based instruction parser, modeling correlated scans lowers mean loss from 8.08 to 6.21 over 1,500 orders. In a separate experiment with changing devices, discounted audit counts lower loss from 8.58 to 7.92 relative to equal weighting of past observations. Substituting cached Qwen3-1.7B predictions for the rule parser reduces correct fulfillment from 96.00\% to 73.53\% on the first benchmark. In a separate four-choice experiment, updating 8,192 output parameters solves all 48 training instructions but only 10 of 32 instructions in two new domains. Code and reproduction materials: \repository.
+\end{abstract}
+\begin{IEEEkeywords}
+active sensing, embodied agents, belief updates, plan repair, nonstationarity
+\end{IEEEkeywords}
+
+\section{Introduction}
+A returns station receives two similar parcels. One passed inspection. The other must go back to a supplier. A scanner identifies parcel B as the one that passed. A second scan agrees. If both readings came from a device replaying a stale result, agreement adds little evidence. An operator could weigh the parcel or ask a colleague, but either choice delays other orders. After release, the station cannot retrieve a parcel.
+
+This example exposes two sources of error. A language model might interpret an instruction to return a faulty item to its vendor as a request to restock it. Even with the correct destination, the agent might choose the wrong physical parcel. Better sensing can address the latter error. It can also make the agent more confident while it executes the wrong instruction. A single aggregate success rate obscures this distinction.
+
+We investigate three questions. First, how much does modeling dependent observations improve decisions when checks consume time? Second, when device quality changes, does discounting old audits improve decisions despite delayed feedback? Third, how do these gains compare with the effects of language errors and the cost of retaining a published plan?
+
+Our contribution is an executable comparison in which alternative policies face the same orders, sensor outcomes and intervention flags. RACE (Risk-Aware Active Collection of Evidence) combines a four-state belief with a short lookahead and passes its choice to a constrained planner. A second protocol changes device quality without announcing the change to the controller. All experiments use a symbolic simulator and run on a CPU.
+
+\section{Related Work}
+\subsection{Grounding and requests for help}
+SayCan combines language relevance with estimates of whether a robot can perform a skill \cite{saycan}. Inner Monologue feeds observations of execution back into language-based planning \cite{inner}. Here the language model selects the requested quality and destination. A separate controller reasons over observations, and a discrete planner enforces physical constraints. This separation permits replay of the same language prediction under multiple controllers.
+
+KnowNo uses conformal prediction to identify situations in which a language planner should seek help \cite{knowno}. We address a different uncertainty source. Even a correctly understood order can refer to a parcel whose identity is uncertain. The simulated operator can make mistakes and consumes seven time units. We compare that option with two sensor actions using expected cost. This procedure provides no conformal coverage guarantee.
+
+\subsection{Belief, adaptation and repair}
+Belief states summarize information for decisions under partial observability \cite{pomdp}. We enumerate a small latent state and limit planning depth so that each evidence choice can be inspected. Work on discounted sampling in nonstationary bandits motivates reducing the influence of old observations \cite{discount}. Our learner uses a posterior mean with discounted counts. It receives external audits independently of action choice and does not use Thompson sampling.
+
+Fox et al.\ distinguish the cost of a new plan from its stability relative to an earlier plan \cite{fox}. We adopt this distinction by measuring movement, tardiness and changes to an announced suffix separately. This allows a policy that preserves more actions to lose on operational cost.
+
+\section{Task and Controller}
+\subsection{Orders, resources and hidden state}
+Each order has its own cell with two candidate parcels, A and B, and two handling boxes. The intake stack, buffer and handoff stack hold three, one and three boxes, respectively. Exactly one candidate passes inspection. A hidden bit $X$ identifies it, with a uniform prior. An instruction requests either the passing or failing candidate and either shipment or restocking. A correct order requires both the intended parcel and the intended gate. A late but otherwise correct order counts as correct and incurs a delay penalty.
+
+One robot serves all released orders. After each indivisible action it selects the earliest deadline, breaking ties by order index. Each order receives a free first scan. Subsequent actions can obtain evidence, lock a candidate, move one exposed box, pack, or release. Locking fixes the choice for the rest of the order. Release removes the parcel permanently. Only the simulator and scorer have access to the true parcel identity.
+
+\subsection{Evidence dependence}
+Let $Z=1$ denote a scanner that repeats its first reading for the remainder of this order. Its prior probability $\rho$ is known. First-scan accuracy $r$ is estimated separately. With first reading $y_0$, the initial belief is
+\begin{equation}
+ b_0(x,z)=P(Z=z)\begin{cases}r & x=y_0,\\1-r & x\ne y_0.\end{cases}
+\end{equation}
+All observations name the \emph{passing} parcel. A request for the failing one reverses the final identity choice. For a repeat scan, the likelihood when $Z=1$ is one if $y=y_0$ and zero otherwise. When $Z=0$, a fresh scan reports $X$ with probability $r$. Weighing and asking use the accuracies in Table~\ref{tools} and are conditionally independent given $X$. The posterior after choosing tool $a$ is
+\begin{equation}
+ b'(x,z)=\frac{P(y\mid x,z,a,y_0)b(x,z)}
+ {\sum_{u,v}P(y\mid u,v,a,y_0)b(u,v)}.
+\end{equation}
+For example, suppose $r=0.8$ and $\rho=1$. A matching repeat leaves the original probability at 0.8. Treating both readings as independent would raise it to $0.8^2/(0.8^2+0.2^2)$, or approximately 0.941. When $\rho$ lies between zero and one, a contradictory scan rules out a stuck device under the assumed model.
+
+\begin{table}[t]
+\caption{Additional checks per order. Fees and durations are simulated.}\label{tools}
+\centering\small
+\begin{tabular}{lcccc}\hline
+Action & Accuracy & Duration & Fee & Limit\\\hline
+Repeat scan & $r$ if fresh & 2 & 0.45 & 2\\
+Weigh & 0.88 & 4 & 1.35 & 1\\
+Ask operator & 0.975 & 7 & 3.80 & 1\\\hline
+\end{tabular}
+\end{table}
+
+\subsection{Choosing when to stop}
+Let $p=\sum_z b(A,z)$ and let $v$ be the cost of a wrong release. The remaining slack $s$ subtracts the current clock, the planned moves for the most likely requested parcel and three actions for locking, packing and release from the deadline. The controller scores immediate commitment by
+\begin{equation}
+ C(b,s)=v\min(p,1-p)+0.8\max(0,-s).
+\end{equation}
+Let $U$ denote the remaining multiset of checks, with fees $c_a$ and durations $d_a$. We set $V_0=C$ and compute
+\begin{align}
+ Q_h(a)&=c_a+\sum_y P_y V_{h-1}(b_y,s-d_a,U-a),\\
+ V_h(b,s,U)&=\min\{C(b,s),\min_{a\in U}Q_h(a)\}.
+\end{align}
+Here $P_y=P(y\mid b,a)$, $b_y$ is the updated belief, and $U-a$ removes one use of tool $a$. We use $h=2$ and recompute after each check, so the policy may perform more than two checks. An empty tool set forces commitment. Within the lookahead the agent holds the route estimate fixed. Future arrivals, unexpected moves and the possibility of a wrong language parse are omitted from this local score.
+
+\subsection{Execution after a disturbance}
+The planner uses breadth-first search to find a feasible route. Goals require an exposed target on the handoff stack and impose layout-specific placement or first-move constraints. For example, one layout requires moving Y before A and leaving G at intake. Only the top box can move, and each destination must have free capacity. An external relocation may intervene after the first robot move.
+
+The repair search tracks stack contents, the first-move history relevant to constraints and an offset into the old suffix. Matching the next old action costs zero edits. Executing an extra move or skipping an old action costs one edit. Lexicographic search minimizes edits, then executed moves. After 12,000 expansions it can fall back to a shortest feasible route. No fallback occurred in the static comparison. Packing requires a final check of all hard goals. The shortest-repair ablation retains the same hard goals.
+
+\subsection{Learning from delayed audits}
+Static orders provide 32 independent historical first-scan audits, of which $g$ were correct. A Beta$(9,1)$ prior gives $r=(9+g)/42$. In the continual experiment we remove this history. Each device instead maintains correct and incorrect counts $G_t,B_t$, initially zero. Let $g_t,b_t$ be the counts received at the start of shift $t$ from audits performed two shifts earlier. We update
+\begin{align}
+ G_t&=\lambda G_{t-1}+g_t,\quad B_t=\lambda B_{t-1}+b_t,\\
+ r_t&=(9+G_t)/(10+G_t+B_t).
+\end{align}
+The discounted policy uses $\lambda=0.92$, giving old observations a half-life of about 8.3 shifts. Lifetime memory uses $\lambda=1$. The fixed controller always uses 0.90. Only verified first scans enter the counts. Repeated outputs and the agent's own predictions cannot confirm themselves. Discounting also causes estimates to drift toward the prior during gaps in feedback.
+\input{results}
+\input{references}
+\end{document}

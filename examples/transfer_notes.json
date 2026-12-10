@@ -1,0 +1,6 @@
+{
+  "959827e2ac98e516a3e256ab5a7b018b009ccfb66a5eb7c8836325db3ed2ef38": "当错误成本高且重复依赖高时，遵循常规规划器。",
+  "a78f6101131e2acafb5932e7a3176b727d5ad9e7a95d53230a2e094c7bae93de": "当错误成本高且重复依赖低时，遵循常规规划器。",
+  "7d97d8ed06874200ba590f62c3b5f9afcc803d30a807ffc36c7f9880673b05e3": "When error cost is low and repeat dependence is high, follow the usual planner.",
+  "ebe7bc143417e5b5f59d0458fc03a45e782c4b0e32001b2ef7274019a39b4c34": "When error cost is low and repeat dependence is low, follow the usual planner."
+}

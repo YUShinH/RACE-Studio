@@ -1,0 +1,13 @@
+domain,mode,orders,texts,exact,success,loss,reused
+returns,frozen,960,48,14,0.288542,98.524479,0.0
+returns,updated,960,48,48,0.954167,6.656823,0.0
+returns,reused,960,48,48,0.954167,6.656823,1.0
+returns,oracle-language,960,48,48,0.954167,6.656823,0.0
+maintenance,frozen,320,16,5,0.30625,103.442656,0.0
+maintenance,updated,320,16,5,0.303125,99.870781,0.0
+maintenance,reused,320,16,5,0.303125,99.870781,1.0
+maintenance,oracle-language,320,16,16,0.965625,4.120156,0.0
+library,frozen,320,16,3,0.19375,100.466562,0.0
+library,updated,320,16,5,0.284375,88.911563,0.0
+library,reused,320,16,5,0.284375,88.911563,1.0
+library,oracle-language,320,16,16,0.928125,5.540938,0.0

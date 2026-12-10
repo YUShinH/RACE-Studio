@@ -1,0 +1,44 @@
+\section{Learning Across Instruction Domains}
+The preceding audit experiment changes device estimates while keeping language predictions fixed. We now test whether model adaptation or reuse of successful plans can help when the wording and objects change. This is an exploratory extension. Its prompt, decoding rule, workload and labels differ from the earlier JSON experiment. The two sets of accuracy numbers should be compared only within their respective protocols.
+
+\subsection{Updating a restricted language-model output head}
+We introduce a separate four-way next-token problem. The letters A through D encode the Cartesian product of acceptable versus defective and outbound versus local handling. Each sentence frame produces one instruction for each combination. The source domain contains 12 frames about returned parcels. Two target domains contain four frames each, covering working or faulty maintenance modules and intact or torn library books. The tasks share a label space and physical layouts. They change both the vocabulary and the syntactic context.
+
+We extract the 2,048-dimensional last-position hidden state from the Qwen model for each prompt. The starting matrix $W_0$ contains the dequantized model output rows for tokens 32 through 35. The pinned model ties its input embeddings and output weights. We keep input embeddings frozen and store a separate output correction. This differs from low-rank adaptation of internal layers \cite{lora}. The trainable array contains $4\times 2{,}048=8{,}192$ entries. No full-vocabulary or transformer-layer update is applied.
+
+Let $H$ stack the source states, $Y$ be one-hot targets, and $P$ be the row-wise softmax of $H(W_0+\Delta)^\top$. Starting at zero, we apply 400 preconditioned cross-entropy steps:
+\begin{align}
+ K&=HH^\top,\qquad \alpha=0.005\,\mathrm{tr}(K)/n,\\
+ \Delta&\leftarrow 0.999\Delta-(P-Y)^\top(K+\alpha I)^{-1}H .
+\end{align}
+Here $n$ counts training sentences. The preconditioner is computed from training states only. Both frozen and updated models choose the highest scoring letter among the same four candidates. The cache stores states and the original rows, so replay requires no inference server.
+
+Source cross-entropy falls from 3.047 to 0.016. Exact predictions rise from 14 to 48 of 48 training instructions. On the 32 target instructions, however, they rise only from 8 to 10. Maintenance remains at 5/16 and library requests rise from 3/16 to 5/16. These are descriptive results. The optimization procedure was revised during development after inspecting preliminary predictions, and the target domains are not a blind external benchmark.
+
+\begin{table}[t]
+\caption{Exploratory few-shot comparison. Target columns exclude the first sentence frame of each new domain. Source accuracy includes training examples for two rows.}\label{few}
+\centering\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrr}\hline
+Training set & Source & Modules & Books & Target total\\\hline
+48 source &48/48&3/12&4/12&7/24\\
+8 target &19/48&5/12&4/12&9/24\\
+Combined &48/48&5/12&6/12&11/24\\\hline
+\end{tabular}
+\end{table}
+
+For a follow-up comparison we reserve the first frame (four labeled examples) in each target domain for adaptation and score the remaining 24 sentences. Each fit starts from $W_0$. Table~\ref{few} shows that including source examples in the joint fit preserves source accuracy and recovers two more target instructions than the eight-example fit. Only six distinct target sentence frames remain in this evaluation. The experiment does not establish robust generalization to arbitrary requests.
+
+\subsection{What experience should become an action?}
+ExpeL studies experience distilled into language \cite{expel}, and Voyager stores executable skills for later reuse \cite{voyager}. We separate an operator-facing reflection from a restricted set of executable actions. The simulator compares six choices on 1,600 source orders with known instruction semantics. They are ordinary planning, starting with a repeat, weighing, asking, weighing followed by asking on disagreement, and immediate locking. Each option returns control to the planner after its prescribed actions.
+
+We group orders by error penalty (at least 100 or below) and repeat dependence ($\rho$ at least 0.5 or below). In each group the lowest-loss candidate must beat ordinary planning on a separate set of 800 orders across groups, with at least 30 validation cases in that group. These are empirical selection rules, not statistical guarantees. The system emits a controlled English statement and asks Qwen to summarize the evidence for an operator. Free-form output cannot change the executed policy.
+
+Neither proposed override survived validation. In the high-penalty groups, starting with weighing under high dependence and asking under low dependence increased validation loss by 0.73 and 0.15, respectively. Both low-penalty groups selected the original planner in training. The resulting memory therefore preserves all four defaults. This negative result matters because training loss alone would have authorized two changes.
+
+\subsection{Reusing verified movement sequences}
+From 400 further source orders, we retain correct trajectories without external relocations. Each movement becomes a controlled sentence specifying the box and destination. A sequence needs at least two supporting demonstrations. Before reuse, the system parses every sentence, replays the moves, and checks final placement and first-move constraints. Invalid or missing entries fall back to search. The six accepted sequences cover all three initial layouts and both possible target boxes. Subsequent disturbances still trigger the original repair algorithm.
+
+Each target instruction is executed in 20 single-order environments. All 640 target trials retrieve an initial sequence. With the source-updated head, maintenance fulfillment is 30.31\% and library fulfillment is 28.44\%, identical with and without sequence reuse. Supplying the correct semantics instead yields 96.56\% and 92.81\%, respectively. Reuse transfers a legal procedure within a common layout family. It cannot repair an incorrect destination or parcel choice. The original planner also caches routes, so retrieval coverage alone gives no evidence of a runtime speedup.
+
+\subsection{Reproduction}
+Run \texttt{python -m tabletop.evolve} with NumPy 2.1.3. The released feature cache fixes the prompt, sentence order and output rows. The command trains both checkpoints, regenerates the experience library and exports per-order records. The README describes separate local-server commands for extracting fresh representations and regenerating the free-text reflections.

@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RACE · Transfer lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf2f4;color:#173246;font:14px/1.65 "Segoe UI",sans-serif}main{max-width:1190px;margin:auto;padding:24px}h1,h2,h3,p{margin:0}h1{font-size:26px}h2{font-size:17px}h3{font-size:14px;color:#0d7568}small,p{color:#526878}header,.row{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;align-items:center}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}section{padding:18px 20px;background:white;border-radius:12px;border:1px solid #d5dfe4;margin-top:15px;min-width:0}strong{font:700 23px monospace;color:#08796c}table{border-collapse:collapse;width:100%;margin:10px 0}th,td{text-align:right;padding:7px 3px;border-bottom:1px solid #e3eaec}th:first-child,td:first-child{text-align:left}select,button{border:1px solid #cad9df;padding:7px 10px;border-radius:6px;color:inherit;background:white;cursor:pointer;max-width:100%}.active{background:#0b7166;color:white}.pill{display:inline-block;background:#e6f4f1;color:#07695e;padding:4px 8px;border-radius:5px;margin:3px 0}.bad{color:#a14427;background:#fff2e8}.track{background:#e8eef1;height:9px;border-radius:6px;margin:4px 0 10px}.track div{height:100%;background:#18796e;border-radius:5px}.track.gray div{background:#7895a7}#text{font:16px/1.5 Georgia,serif;margin:10px 0}svg{width:100%;display:block}#advice{background:#f2f7f9;padding:12px;margin-top:10px;border-radius:8px}#choices{margin:10px 0}#moves{margin:9px 0}.label{font:bold 12px monospace;color:#08796c;letter-spacing:2px}@media(max-width:850px){.grid{grid-template-columns:1fr;gap:0}main{padding:10px}section{padding:12px}}
+</style>
+<main><header><div><div class="label">RACE / TRANSFER LAB</div><h1>From returns to new tasks</h1></div><div>Qwen3-1.7B  ·  CPU  ·  8,192  output weights</div></header>
+<div class="grid"><section><h2>01  Model update · Training on returns</h2><div class="row"><p>Four-way cross-entropy / 400  steps</p><strong id="loss"></strong></div><svg viewBox="0 0 480 115" id="curve"></svg><p>Only four output rows change. Training fit and transfer differ, check held-out results. </p></section>
+<section><h2>02  Few-shot transfer · Held out 24  instructions</h2><table><thead><tr><th>Training set</th><th>Source /48</th><th>Repair /12</th><th>Books /12</th><th>Total /24</th></tr></thead><tbody id="few"></tbody></table><small>First frame per new domain gives  4  examples, Remaining  12  per domain form the test. Source includes training data. </small></section></div>
+<section><div class="row"><h2>03  Zero-shot transfer · Frozen vs updated</h2><div id="tabs"></div></div>
+<div class="grid"><div id="bars"></div><div><div id="choices"><select id="case"></select></div><div id="text"></div><div id="verdict"></div><div id="moves"></div><small id="support"></small></div></div>
+<p>Each instruction runs in  20  environments. First route shown, Disruptions trigger repair. A legal route may serve the wrong request. </p></section>
+<section><div class="row"><h2>04  Experience · Validate before use</h2><select id="card"></select></div><div id="advice"></div><p>Free text is for review. Only validated actions can run, Rejected advice cannot override the planner. </p></section>
+</main><script>
+const d=__DATA__,$=s=>document.getElementById(s),pct=x=>(100*x).toFixed(1)+'%',domains=['returns','maintenance','library'],titles=['Returns · Train','Repair · Test','Books · Test'];
+$('loss').textContent=d.curve[0].toFixed(3)+' → '+d.curve.at(-1).toFixed(3);
+$('curve').innerHTML='<path d="M32 8V94H468" fill="none" stroke="#aac0ca"/><polyline fill="none" stroke="#08796c" stroke-width="2" points="'+d.curve.map((v,i)=>(32+i*436/400)+','+(94-v*84/d.curve[0])).join(' ')+'"/>'+[0,100,200,300,400].map(i=>'<text x="'+(32+i*436/400)+'" y="110" font-size="11" text-anchor="middle">'+i+'</text>').join('')+'<text x="2" y="14" font-size="11">3.05</text><text x="8" y="94" font-size="11">0</text>';
+$('few').innerHTML=d.few.map((x,i)=>'<tr><td>'+['Source only','New only','Returns + New'][i]+'</td><td>'+x.source_hits+'</td><td>'+x.maintenance_hits+'</td><td>'+x.library_hits+'</td><td><b>'+x.heldout_hits+'</b></td></tr>').join('');
+let samples;
+const name=x=>(x[0]==='pass'?'Pass':'Fail')+' / '+(x[1]==='ship'?'Ship':'Keep');
+function item(){
+ const x=samples[+$('case').value],m=d.demos.find(y=>y.layout===x.layout&&y.pick===x.pick);
+ $('text').textContent=x.text;
+ $('verdict').textContent='Frozen '+name(x.frozen)+'  →  Updated '+name(x.updated)+'   /   Truth '+name(x.gold);
+ $('moves').innerHTML=(m?.steps||[]).map(s=>'<span class="pill">'+s.replace('Move ','').replace(' to ',' → ').replace('handoff','Out').replace('intake','In').replace('buffer','Hold').replace('.','')+'</span>').join(' ');
+ $('support').textContent='Layout '+(x.layout+1)+' · Pick '+x.pick+' · Supporting traces '+(m?.support||0)+'   · '+(x.success?'Correct':'Wrong')
+}
+function domain(k){
+ [...$('tabs').children].forEach((b,i)=>b.className=k===i?'active':'');
+ const ms=d.metrics.filter(x=>x.domain===domains[k]);
+ $('bars').innerHTML=ms.map((x,i)=>'<div class="row"><b>'+['Frozen','Updated','Updated + Reuse','True intent'][i]+'</b><span>Exact '+x.exact+'/'+x.texts+'  Correct '+pct(x.success)+'</span></div><div class="track '+(i===0||i===3?'gray':'')+'"><div style="width:'+pct(x.success)+'"></div></div>').join('');
+ samples=d.examples.filter(x=>x.domain===domains[k]);$('case').replaceChildren();
+ samples.forEach((x,i)=>$('case').add(new Option('Case  '+(i+1)+' · '+(x.success?'Correct':'Wrong'),i)));item()
+}
+titles.forEach((s,i)=>{const b=document.createElement('button');b.textContent=s;b.onclick=()=>domain(i);$('tabs').append(b)});
+$('case').onchange=item;domain(2);
+d.cards.forEach((x,i)=>$('card').add(new Option(['High cost / High dependence','High cost / Low dependence','Low cost / High dependence','Low cost / Low dependence'][i],i)));
+function card(){let c=d.cards[+$('card').value];$('advice').replaceChildren();for(let s of ['Training orders: '+c.train_n+' | Validation orders: '+c.validation_n+' | Candidate: '+c.candidate+' | Savings: '+c.gain.toFixed(2),'Review: '+(c.approved?'Passed validation':'No verified improvement. Keep the original policy.'),'Rule · '+c.sentence]){let p=document.createElement('div');p.textContent=s;$('advice').append(p)}}
+$('card').onchange=card;card();
+</script></html>

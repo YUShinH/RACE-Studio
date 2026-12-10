@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tabletop · Replay</title>
+<style>
+  :root{font-family:system-ui,"Microsoft YaHei",sans-serif;color:#172d2a;background:#eef3ee;font-synthesis:none}
+  *{box-sizing:border-box} body{margin:0} main{max-width:1050px;margin:auto;padding:44px 24px}
+  h1{font-size:clamp(1.6rem,4.6vw,3rem);margin:0 0 10px;letter-spacing:-.04em} h2{font-size:1.04rem;margin:0 0 13px}
+  p{line-height:1.5} .mode{color:#426057;margin:0 0 24px}.settings,.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+  label{display:flex;gap:8px;align-items:center} button,select{font:inherit;color:inherit;background:white;border:1px solid #a7bab0;padding:8px 12px;border-radius:7px}
+  button{cursor:pointer}button:disabled{opacity:.4;cursor:default}button:focus-visible,select:focus-visible{outline:3px solid #276952;outline-offset:2px}
+  .layout{display:grid;grid-template-columns:1.55fr 1fr;gap:20px;margin:18px 0}.card{background:#fff;border:1px solid #d4dfd6;border-radius:14px;padding:18px;min-width:0}
+  #task{min-height:1.5em}.zones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .zone{background:#f0f5ef;padding:8px;border-radius:9px;text-align:center}.zone h3{font-size:.87rem;margin:5px 0}
+  .stack{display:flex;flex-direction:column-reverse;justify-content:flex-start;gap:4px;min-height:128px;border-bottom:3px solid #869c91;padding:8px 0 4px}
+  .box{padding:8px 3px;border-radius:5px;color:#fff;font-size:.79rem;font-weight:700;overflow-wrap:anywhere;box-shadow:inset 0 -3px #0002}
+  .controls{margin-top:14px}.status{display:inline-block;font-weight:700;margin:0 0 5px;color:#245a43}.status.bad{color:#a63724}
+  #message{min-height:3em;margin:7px 0 14px;overflow-wrap:anywhere}.facts,.metrics{padding-left:1.2rem;line-height:1.65;margin:0}
+  .metrics{list-style:none;padding-left:0;max-width:465px}.metrics li{display:grid;grid-template-columns:minmax(145px,1fr) 2fr;align-items:center;gap:14px;margin:8px 0}
+  meter{width:100%;height:1rem;accent-color:#306f59}
+  .event{color:#795016}.box.bound{outline:2px solid #364139;outline-offset:2px}
+  .comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .comparison pre{margin:4px 0 10px} #timeline{margin-top:10px;display:flex;gap:6px;flex-wrap:wrap}
+  #timeline button{padding:4px 8px;font-size:.8rem}#timeline button[aria-current="step"]{background:#e0ece4}
+  details{margin-top:17px}summary{cursor:pointer}pre{font:0.8rem/1.45 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:#f0f5ef;padding:10px;border-radius:6px}
+  @media(max-width:670px){main{padding:22px 12px}.layout{grid-template-columns:1fr}.card{padding:12px}}
+</style>
+<main>
+  <h1>Tabletop replay</h1>
+  <p id="mode" class="mode"></p>
+  <div class="settings">
+    <label>Scene <select id="case"></select></label>
+    <label>Method <select id="method"></select></label>
+  </div>
+  <p id="task"></p>
+  <div class="layout">
+    <section class="card">
+      <h2>Workbench</h2>
+      <div id="zones" class="zones"></div>
+      <div class="controls"><button id="prev" type="button">Previous</button><button id="next" type="button">Next</button><span id="step"></span></div>
+      <nav id="timeline" aria-label="Timeline"></nav>
+    </section>
+    <section class="card" aria-live="polite">
+      <h2>Feedback</h2>
+      <p id="status" class="status"></p>
+      <p id="message"></p>
+      <div id="changes" hidden>
+        <h2>Remaining moves</h2>
+        <div class="comparison"><div>Before<pre id="old-plan"></pre></div><div>After<pre id="new-plan"></pre></div></div>
+      </div>
+      <div id="grounding" hidden>
+        <h2>Parsed goals</h2>
+        <ul id="predicted" class="facts"></ul>
+      </div>
+      <h2 id="goal-title">Goal checks</h2>
+      <ul id="goals" class="facts"></ul>
+    </section>
+  </div>
+  <section class="card">
+    <h2>Outcome</h2>
+    <ul id="metrics" class="metrics"></ul>
+    <details><summary>Model output and revisions</summary><pre id="plans"></pre></details>
+  </section>
+</main>
+<script type="application/json" id="trace">__TRACE_JSON__</script>
+<script>
+  'use strict';
+  const q = id => document.getElementById(id);
+  const trace = JSON.parse(q('trace').textContent);
+  const titles = {initial:'Initial plan','self-review':'Self-review',feedback:'Simulator feedback','feedback-search':'Feedback + Bounded search','search-only':'Search only',
+    rules:'Rules',llm:'LLM Grounding','llm-schema':'Constraints LLM',oracle:'Oracle','open-loop':'Initial plan',replan:'Replan'};
+  const zones = {source:'Intake',buffer:'Buffer',target:'Target'};
+  const palette = ['#a33733','#1b6280','#525763'];
+  const labels = {
+    blocked_item: f => `${f.item}  blocked by  ${f.above.join('、')}  . `,
+    destination_full: f => `${zones[f.destination]} occupied by  ${f.occupants.join('、')}  . `,
+    unknown_item: f => `Item missing ${f.item}. `,
+    unknown_destination: f => `Unknown destination ${f.destination}. `,
+    same_zone: f => `Already at ${zones[f.zone]}. `,
+    invalid_plan: f => `Invalid model plan. ${f.detail}`,
+    zone_closed: f => `${zones[f.zone]}Closed. `,
+    unsatisfied_goals: () => 'Moves completed, Unmet goals. ',
+    no_route: () => 'No feasible plan. '
+  };
+  let position = 0;
+  const active = () => trace.records[Number(q('case').value)];
+  const option = (value, label) => new Option(label, value);
+  const item = (parent, value) => {
+    const li = document.createElement('li'); li.textContent = value; parent.append(li);
+  };
+  function updateMethods() {
+    const methods = Object.keys(active().methods);
+    q('method').replaceChildren(...methods.map(method => option(method, titles[method])));
+    q('method').value = ['feedback-search','feedback','llm-schema','llm','replan'].find(method => methods.includes(method)) || methods[0];
+    position = 0;
+    render();
+  }
+  function frames(record, method) {
+    const history = record.methods[method];
+    const result = [{state: record.case.initial, label:'Initial state', message:'Choose Next to start. '}];
+    for (const [index, attempt] of history.entries()) {
+      if (index > 0 && method === 'self-review') {
+        result.push({state:record.case.initial, label:`Revision ${index} · Reset`, message:'Replay the revised plan. '});
+      }
+      for (const frame of attempt.frames) {
+        const action = frame.action;
+        const description = action ? `Move ${action.item} → ${zones[action.to] || action.to}` : 'Parse output';
+        result.push({state:frame.after, failure:frame.failure, event:frame.event, history:frame.history,
+          label:frame.event ? 'Scene changed' : attempt.source === 'bounded-search' ? 'Bounded search' : index ? `Revision ${index}` : 'Action',
+          message:frame.event ? (frame.event.kind === 'closure' ? `${zones[frame.event.zone]}Closed. ` : `External move.  ${description}`)
+            : frame.failure ? `${description}. ${labels[frame.failure.code](frame.failure)}` : description});
+      }
+      if (attempt.success || ['unsatisfied_goals','no_route'].includes(attempt.failure.code)) {
+        result.push({state:attempt.state, history:attempt.history, failure:attempt.failure, label:'Check goals',
+          message:attempt.success ? 'All goals met. ' : labels[attempt.failure.code]()});
+      }
+    }
+    return result;
+  }
+  function goalText(goal) {
+    if (goal.kind === 'at') return `${goal.item}  at ${zones[goal.value]}`;
+    if (goal.kind === 'before') return `Move  ${goal.item},  then  ${goal.value}`;
+    return `${goal.item}  on  ${goal.value}  `;
+  }
+  function planText(moves) {
+    if (moves === null) return 'No feasible plan';
+    return moves.map(move => `${move.item} → ${zones[move.to]}`).join('\n') || 'No remaining moves';
+  }
+  function render() {
+    const record = active(), method = q('method').value, sequence = frames(record, method);
+    const frame = sequence[position];
+    const allAttempts = record.methods[method];
+    const grounding = allAttempts[0].grounding;
+    const bound = new Set(grounding?.predicted.flatMap(goal => goal.kind === 'at' ? [goal.item] : [goal.item, goal.value]));
+    const objects = Object.values(record.case.initial).flat();
+    q('task').textContent = record.case.instruction;
+    q('zones').replaceChildren();
+    for (const [id, title] of Object.entries(zones)) {
+      const zone = document.createElement('section'); zone.className = 'zone';
+      const heading = document.createElement('h3'); heading.textContent = title;
+      const stack = document.createElement('div'); stack.className = 'stack';
+      for (const name of frame.state[id]) {
+        const box = document.createElement('span'); box.className = 'box'; box.textContent = name;
+        box.classList.toggle('bound', bound.has(name));
+        box.style.background = palette[objects.indexOf(name)]; stack.append(box);
+      }
+      zone.append(heading, stack); q('zones').append(zone);
+    }
+    q('prev').disabled = position === 0;
+    q('next').disabled = position === sequence.length - 1;
+    q('step').textContent = `${position + 1} / ${sequence.length}`;
+    q('status').textContent = frame.label + (frame.failure ? ' · Failed' : '');
+    q('status').classList.toggle('bad', Boolean(frame.failure));
+    q('status').classList.toggle('event', Boolean(frame.event));
+    q('message').textContent = frame.message;
+    q('changes').hidden = !frame.event;
+    if (frame.event) {
+      q('old-plan').textContent = planText(frame.event.old);
+      q('new-plan').textContent = planText(frame.event.new);
+    }
+    q('grounding').hidden = !grounding;
+    q('predicted').replaceChildren();
+    if (grounding) {
+      for (const goal of grounding.predicted) item(q('predicted'), goalText(goal));
+      if (grounding.issue) item(q('predicted'), grounding.issue);
+    }
+    q('goals').replaceChildren();
+    q('goal-title').textContent = record.case.family === 'custom-grounded' ? 'Check parsed goals' : 'Goal checks';
+    // Compute display flags for intermediate frames; recorded scores come from Python.
+    const flags = record.case.goals.map(goal => {
+      if (goal.kind === 'before') {
+        const history = frame.history || [];
+        return history.includes(goal.item) && history.includes(goal.value) && history.indexOf(goal.item) < history.indexOf(goal.value);
+      }
+      const stack = Object.values(frame.state).find(names => names.includes(goal.item));
+      return goal.kind === 'at' ? frame.state[goal.value].includes(goal.item) : stack[stack.indexOf(goal.item)-1] === goal.value;
+    });
+    record.case.goals.forEach((goal, index) => item(q('goals'), `${flags[index] ? 'Met' : 'Pending'} · ${goalText(goal)}`));
+    q('timeline').replaceChildren();
+    if (sequence.some(step => step.event)) for (const [index, step] of sequence.entries()) {
+      const button = document.createElement('button'); button.type = 'button';
+      button.textContent = `${index + 1} · ${step.label}`;
+      if (index === position) button.setAttribute('aria-current', 'step');
+      button.addEventListener('click', () => {position = index; render();});
+      q('timeline').append(button);
+    }
+    q('plans').textContent = allAttempts.map((attempt, index) =>
+      `${attempt.source === 'bounded-search' ? 'Bounded search' : index === 0 ? 'Initial plan' : `Revision ${index}`}\n${attempt.answer}`).join('\n\n')
+      + (grounding ? `\n\nRaw output\n${grounding.raw}` : '');
+  }
+  const modes = {'scripted-demo':'Offline demo · Manual plan','grounded-demo':'Offline demo · Scene changed',
+    'grounded-live':'Local evaluation · Grounding and replanning','grounded-task':'Custom order · Checked against parsed goals'};
+  q('mode').textContent = modes[trace.mode] || 'Local evaluation · Saved execution';
+  q('case').replaceChildren(...trace.records.map((record, index) => option(index, record.case.id)));
+  q('case').addEventListener('change', updateMethods);
+  q('method').addEventListener('change', () => {position = 0; render();});
+  q('prev').addEventListener('click', () => {position--; render();});
+  q('next').addEventListener('click', () => {position++; render();});
+  for (const [method, title] of Object.entries(titles)) {
+    const evaluated = trace.records.filter(record => record.methods[method]);
+    if (evaluated.length) {
+      const successes = evaluated.filter(record => record.methods[method].at(-1).success).length;
+      const li = document.createElement('li');
+      const label = document.createElement('span'); label.textContent = `${title} · ${successes} / ${evaluated.length}`;
+      const bar = document.createElement('meter'); bar.min = 0; bar.max = evaluated.length; bar.value = successes;
+      bar.setAttribute('aria-label', `${title}Successes`); li.append(label, bar); q('metrics').append(li);
+    }
+  }
+  updateMethods();
+</script>
+</html>

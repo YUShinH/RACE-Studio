@@ -1,0 +1,10 @@
+{
+  "id": "red-box-below-blue-box",
+  "instruction": "把红箱搬到目标区。完成后，蓝盒必须紧贴在红箱上方。灰盒留在目标区。",
+  "initial": {"source": ["红箱", "蓝盒"], "buffer": [], "target": ["灰盒"]},
+  "goals": [
+    {"kind": "at", "item": "红箱", "value": "target"},
+    {"kind": "on", "item": "蓝盒", "value": "红箱"},
+    {"kind": "at", "item": "灰盒", "value": "target"}
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "instruction": "Move red_box to target and put blue_box back on red_box.",
+  "initial": {"source": ["red_box", "blue_box"], "buffer": [], "target": ["gray_box"]},
+  "intervention": {"after": 1, "item": "blue_box", "to": "source"}
+}

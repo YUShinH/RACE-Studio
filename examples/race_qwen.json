@@ -1,0 +1,34 @@
+{
+  "Ship the returned parcel that passed inspection.": [
+    "pass",
+    "ship"
+  ],
+  "Restock the returned parcel that passed inspection.": [
+    "pass",
+    "restock"
+  ],
+  "Ship the parcel flagged for rework.": [
+    "fail",
+    "ship"
+  ],
+  "Restock the parcel flagged for rework.": [
+    "fail",
+    "restock"
+  ],
+  "The cleared unit belongs back in inventory. Leave the other one alone.": [
+    "pass",
+    "restock"
+  ],
+  "Send the cleared unit to the customer, not the damaged one.": [
+    "fail",
+    "ship"
+  ],
+  "The unit needing repair goes back into spare-parts inventory.": [
+    "fail",
+    "restock"
+  ],
+  "Forward the faulty return to the vendor via outbound delivery.": [
+    "fail",
+    "restock"
+  ]
+}

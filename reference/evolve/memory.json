@@ -1,0 +1,186 @@
+{
+  "cards": [
+    {
+      "sentence": "When error cost is high and repeat dependence is high, follow the usual planner.",
+      "candidate": "weigh",
+      "approved": false,
+      "train_n": 417,
+      "validation_n": 210,
+      "repeat_errors": 12,
+      "gain": -0.7311904761904771,
+      "train": {
+        "standard": 10.07242206235012,
+        "repeat": 9.20419664268585,
+        "weigh": 8.831534772182254,
+        "consult": 10.519064748201439,
+        "cross-check": 8.831534772182254,
+        "release": 47.280575539568346
+      },
+      "validation": {
+        "standard": 8.551190476190476,
+        "repeat": 8.26404761904762,
+        "weigh": 9.282380952380953,
+        "consult": 9.312619047619048,
+        "cross-check": 9.282380952380953,
+        "release": 33.29714285714286
+      },
+      "explanation": "历史退货任务中，先复扫后继续规划出现 12/417 次错单。训练集最低损失方案为 weigh，在独立验证集上相对原规划器每单节省 -0.73。未获得独立正收益，沿用原策略。",
+      "reflection": "当错误成本高且重复依赖高时，遵循常规规划器。"
+    },
+    {
+      "sentence": "When error cost is high and repeat dependence is low, follow the usual planner.",
+      "candidate": "consult",
+      "approved": false,
+      "train_n": 380,
+      "validation_n": 191,
+      "repeat_errors": 10,
+      "gain": -0.15497382198952891,
+      "train": {
+        "standard": 9.887105263157896,
+        "repeat": 9.780526315789473,
+        "weigh": 10.024078947368421,
+        "consult": 9.252763157894737,
+        "cross-check": 10.078684210526315,
+        "release": 49.189473684210526
+      },
+      "validation": {
+        "standard": 11.482984293193716,
+        "repeat": 11.958115183246074,
+        "weigh": 10.007329842931938,
+        "consult": 11.637958115183245,
+        "cross-check": 10.200261780104713,
+        "release": 30.300523560209424
+      },
+      "explanation": "历史退货任务中，先复扫后继续规划出现 10/380 次错单。训练集最低损失方案为 consult，在独立验证集上相对原规划器每单节省 -0.15。未获得独立正收益，沿用原策略。",
+      "reflection": "当错误成本高且重复依赖低时，遵循常规规划器。"
+    },
+    {
+      "sentence": "When error cost is low and repeat dependence is high, follow the usual planner.",
+      "candidate": "standard",
+      "approved": false,
+      "train_n": 383,
+      "validation_n": 190,
+      "repeat_errors": 32,
+      "gain": 0.0,
+      "train": {
+        "standard": 3.6191906005221934,
+        "repeat": 4.144386422976501,
+        "weigh": 3.8835509138381203,
+        "consult": 5.088772845953002,
+        "cross-check": 3.924934725848564,
+        "release": 5.667362924281984
+      },
+      "validation": {
+        "standard": 3.1734210526315794,
+        "repeat": 3.2989473684210524,
+        "weigh": 3.5510526315789477,
+        "consult": 5.092631578947368,
+        "cross-check": 3.6573684210526323,
+        "release": 5.6947368421052635
+      },
+      "explanation": "历史退货任务中，先复扫后继续规划出现 32/383 次错单。训练集最低损失方案为 standard，在独立验证集上相对原规划器每单节省 0.00。未获得独立正收益，沿用原策略。",
+      "reflection": "When error cost is low and repeat dependence is high, follow the usual planner."
+    },
+    {
+      "sentence": "When error cost is low and repeat dependence is low, follow the usual planner.",
+      "candidate": "standard",
+      "approved": false,
+      "train_n": 420,
+      "validation_n": 209,
+      "repeat_errors": 22,
+      "gain": 0.0,
+      "train": {
+        "standard": 3.581547619047619,
+        "repeat": 3.6202380952380953,
+        "weigh": 4.08654761904762,
+        "consult": 5.351547619047619,
+        "cross-check": 4.462976190476191,
+        "release": 6.212857142857143
+      },
+      "validation": {
+        "standard": 3.301196172248804,
+        "repeat": 3.2834928229665072,
+        "weigh": 3.4294258373205744,
+        "consult": 5.150239234449761,
+        "cross-check": 3.6184210526315788,
+        "release": 5.896650717703349
+      },
+      "explanation": "历史退货任务中，先复扫后继续规划出现 22/420 次错单。训练集最低损失方案为 standard，在独立验证集上相对原规划器每单节省 0.00。未获得独立正收益，沿用原策略。",
+      "reflection": "When error cost is low and repeat dependence is low, follow the usual planner."
+    }
+  ],
+  "demos": [
+    {
+      "layout": 0,
+      "pick": "B",
+      "steps": [
+        "Move Y to intake.",
+        "Move G to buffer.",
+        "Move Y to handoff.",
+        "Move B to handoff.",
+        "Move A to handoff.",
+        "Move G to intake.",
+        "Move A to buffer."
+      ],
+      "seed": 30001,
+      "support": 40
+    },
+    {
+      "layout": 1,
+      "pick": "B",
+      "steps": [
+        "Move A to intake.",
+        "Move G to intake.",
+        "Move Y to buffer."
+      ],
+      "seed": 30003,
+      "support": 41
+    },
+    {
+      "layout": 2,
+      "pick": "B",
+      "steps": [
+        "Move B to handoff.",
+        "Move A to buffer."
+      ],
+      "seed": 30004,
+      "support": 37
+    },
+    {
+      "layout": 1,
+      "pick": "A",
+      "steps": [
+        "Move G to intake.",
+        "Move A to intake.",
+        "Move Y to buffer.",
+        "Move A to handoff."
+      ],
+      "seed": 30005,
+      "support": 26
+    },
+    {
+      "layout": 2,
+      "pick": "A",
+      "steps": [
+        "Move B to buffer.",
+        "Move A to handoff."
+      ],
+      "seed": 30012,
+      "support": 23
+    },
+    {
+      "layout": 0,
+      "pick": "A",
+      "steps": [
+        "Move Y to intake.",
+        "Move G to buffer.",
+        "Move Y to handoff.",
+        "Move B to handoff.",
+        "Move A to handoff.",
+        "Move G to intake."
+      ],
+      "seed": 30022,
+      "support": 27
+    }
+  ]
+}
